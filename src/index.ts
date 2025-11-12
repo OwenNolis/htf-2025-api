@@ -9,10 +9,10 @@
 
 import express from "express";
 import cors from "cors";
-import {getAllDivingCenters} from "./services/divingCenterService";
-import {getAllFish, getFishById} from "./services/fishService";
-import {getAllTemperatureReadings, getTemperatureReadingsForSensorId} from "./services/temperatureReadingService";
-import {startFishSightingUpdates, startTemperatureSensorUpdates,} from "./services/scheduledJobService";
+import { getAllDivingCenters } from "./services/divingCenterService";
+import { addFishSighting, getAllFish, getFishById } from "./services/fishService";
+import { getAllTemperatureReadings, getTemperatureReadingsForSensorId } from "./services/temperatureReadingService";
+import { startFishSightingUpdates, startTemperatureSensorUpdates, } from "./services/scheduledJobService";
 
 // Initialize Express application
 const app = express();
@@ -101,15 +101,46 @@ app.get("/api/temperatures/:id", async (req, res) => {
   try {
     const temperatureSensor = await getTemperatureReadingsForSensorId(req.params.id);
     if (!temperatureSensor) {
-      res.status(404).json({error: "Temperature sensor not found"});
+      res.status(404).json({ error: "Temperature sensor not found" });
       return;
     }
     res.json(temperatureSensor);
   } catch (error) {
     console.error("Error fetching temperature sensor by id:", error);
-    res.status(500).json({error: "Failed to fetch temperature sensor"});
+    res.status(500).json({ error: "Failed to fetch temperature sensor" });
   }
 });
+
+app.post("/api/sightings", async (req, res) => {
+  try {
+    const { fishId, latitude, longitude, sightingDate } = req.body;
+
+    // 1. Validatie (basiscontrole)
+    if (!fishId || typeof latitude !== 'number' || typeof longitude !== 'number' || !sightingDate) {
+      return res.status(400).json({ error: "Missing required sighting data or invalid coordinates." });
+    }
+
+    // 2. Roep de service functie aan om de waarneming op te slaan
+    const newSighting = await addFishSighting({
+      fishId,
+      latitude,
+      longitude,
+      sightingDate
+      // Je kunt hier eventueel ook de userId toevoegen als je authenticatie hebt
+    });
+
+    // 3. Succesreactie
+    res.status(201).json({
+      message: "Sighting successfully recorded.",
+      sighting: newSighting
+    });
+
+  } catch (error) {
+    console.error("Error recording new sighting:", error);
+    res.status(500).json({ error: "Failed to record sighting." });
+  }
+});
+
 
 /**
  * Start the Express server and initialize background jobs.
