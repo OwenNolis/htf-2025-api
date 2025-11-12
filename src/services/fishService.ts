@@ -6,7 +6,7 @@
  * sighting data for client consumption.
  */
 
-import {PrismaClient} from '../generated/prisma';
+import { PrismaClient } from '../generated/prisma';
 
 const prisma = new PrismaClient();
 
@@ -33,7 +33,7 @@ export const getAllFish = async () => {
 
     // Transform the data structure for cleaner API response
     // Destructure to separate sightings array from rest of fish data
-    return fish.map(({sightings, ...f}) => {
+    return fish.map(({ sightings, ...f }) => {
         // Extract the single sighting (if it exists)
         const sighting = sightings[0];
 
@@ -84,4 +84,36 @@ export const getFishById = async (id: string) => {
             timestamp: sighting.timestamp
         }))
     };
+};
+
+export const addFishSighting = async (sightingData: { fishId: string, latitude: number, longitude: number, sightingDate: string }) => {
+    // De frontend stuurt 'YYYY-MM-DD' als string. We moeten dit converteren naar
+    // een Date object, wat de database verwacht voor het 'timestamp' veld.
+    const sightingTimestamp = new Date(sightingData.sightingDate);
+
+    // Gebruik Prisma om een nieuw Sighting record te creëren.
+    // Oplossing: Wijziging van 'prisma.sighting.create' naar de meervoudsvorm 'prisma.sightings.create'
+    const newSighting = await prisma.fishSighting.create({
+        data: {
+            // Gebruik 'connect' om de nieuwe waarneming te koppelen aan de bestaande Fish via fishId
+            fish: {
+                connect: { id: sightingData.fishId },
+            },
+            latitude: sightingData.latitude,
+            longitude: sightingData.longitude,
+            timestamp: sightingTimestamp,
+            // Opmerking: Als je de API-logica aanpast om ook een userId op te nemen, 
+            // moet je hier ook de koppeling naar de User-tabel toevoegen.
+        },
+        // Selecteer alleen de relevante velden voor de respons
+        select: {
+            id: true,
+            fishId: true,
+            latitude: true,
+            longitude: true,
+            timestamp: true,
+        }
+    });
+
+    return newSighting;
 };
